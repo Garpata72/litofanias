@@ -77,7 +77,7 @@
       <label class="slider" title="Recupera pelo, tela o grabados que la IA suaviza"><span>Textura de la foto</span><output data-for="r_textura"></output>
         <input id="r_textura" type="range" min="0" max="1" step="0.05" value="0.15"></label>
       <label class="slider"><span>Zoom</span><output data-for="r_zoom"></output>
-        <input id="r_zoom" type="range" min="1" max="4" step="0.05" value="1"></label>
+        <input id="r_zoom" type="range" min="0.25" max="6" step="0.05" value="1"></label>
       <label class="slider"><span>Centro horizontal</span><output data-for="r_cx"></output>
         <input id="r_cx" type="range" min="0" max="1" step="0.01" value="0.5"></label>
       <label class="slider"><span>Centro vertical</span><output data-for="r_cy"></output>
@@ -86,7 +86,7 @@
       <label class="num" data-r-hang><span>Ancho de la pestaña</span><input id="r_colgar_ancho" type="number" min="6" max="30" step="1" value="10"><i>mm</i></label>
       <label class="num" data-r-hang><span>Agujero</span><input id="r_colgar_agujero" type="number" min="1" max="20" step="0.5" value="4"><i>mm</i></label>
       <label class="num"><span>Resolución</span><input id="r_resolucion" type="number" min="0.03" max="0.5" step="0.01" value="0.1"><i>mm/px</i></label>
-      <p class="hint">Gira la foto con los botones ⟲ ⟳ de la vista «Original». Con la Ender 3 V3 KE, 0,1 mm/px y capas de 0,12 mm dan buen detalle; el archivo de ajustes de impresión (Orca, Bambu y Cura) se genera con la pieza.</p>
+      <p class="hint">Encuadra la foto en la vista «Encuadre»: arrastra para moverla, rueda del ratón o − + para el zoom (por debajo de 100 % la foto entera cabe en la pieza y alrededor queda liso) y doble clic para centrarla; lo que ves dentro de la forma es lo que sale en el relieve. Gira o recorta con ⟲ ⟳ y «Recortar». Con la Ender 3 V3 KE, 0,1 mm/px y capas de 0,12 mm dan buen detalle; el archivo de ajustes de impresión (Orca, Bambu y Cura) se genera con la pieza.</p>
     </div>
 
     <div class="sidehead" data-modo="lito"><span>Varias fotos en una pieza</span></div>
@@ -268,6 +268,7 @@
             <button id="btnRotL" class="chip" type="button" title="Girar la foto a la izquierda">⟲</button>
             <button id="btnRotR" class="chip" type="button" title="Girar la foto a la derecha">⟳</button>
             <button id="btnCrop" class="chip" type="button" aria-pressed="false" title="Recortar la foto (doble clic: sin recorte)">Recortar</button>
+            <span class="zoomchips" data-modo="relieve"><button id="rZoomOut" class="chip" type="button" title="Alejar la foto">−</button><span id="rZoomLabel" class="mute">100 %</span><button id="rZoomIn" class="chip" type="button" title="Acercar la foto (también con la rueda del ratón)">+</button></span>
           </span></figcaption>
         <div class="stage"><canvas id="cvFrame" aria-label="Encuadre de la foto"></canvas></div>
       </figure>

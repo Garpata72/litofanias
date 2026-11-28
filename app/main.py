@@ -586,7 +586,8 @@ class ReliefRequest(BaseModel):
     nitidez: float = Field(0.3, ge=0, le=1)
     volumen: float = Field(0.4, ge=0, le=1)
     girar: int = 0
-    zoom: float = Field(1.0, ge=1, le=6)
+    recorte: tuple[float, float, float, float] | None = None   # x, y, ancho, alto en fracciones (tras girar)
+    zoom: float = Field(1.0, ge=0.25, le=6)
     centro_x: float = Field(0.5, ge=0, le=1)
     centro_y: float = Field(0.5, ge=0, le=1)
     colgar: bool = False
@@ -611,7 +612,7 @@ def make_relief(req: ReliefRequest) -> dict:
         raise HTTPException(422, "El aro es demasiado ancho para ese tamaño")
     try:
         rm = relief.compute(path, relief.ReliefParams(
-            method=req.metodo, background=req.fondo, aspect=req.ancho / height, rotate=req.girar, zoom=req.zoom,
+            method=req.metodo, background=req.fondo, aspect=req.ancho / height, rotate=req.girar, crop=_crop(req.recorte), zoom=req.zoom,
             center=(req.centro_x, req.centro_y), compress=req.compresion, detail=req.textura, sharpen=req.nitidez, volume=req.volumen),
             storage.ROOT / "cache")
     except FileNotFoundError as e:

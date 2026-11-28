@@ -103,3 +103,36 @@ def test_marigold_en_proceso_aparte(tmp_path, monkeypatch):
     assert d.shape == (60, 80) and device.startswith("gráfica") and 0 <= d.min() and d.max() <= 1
     monkeypatch.setattr(marigold, "WORKER", tmp_path / "no-existe.py")
     assert not marigold.available()
+
+
+def test_recorte_y_encuadre_del_relieve(tmp_path):
+    """El relieve usa el recorte de la vista «Recortar» y el encuadre (zoom y centro) de la vista «Encuadre»."""
+    from PIL import Image
+    from litofania import relief
+    img = np.zeros((200, 400), np.uint8)
+    img[:, 200:] = 255                          # mitad izquierda negra, derecha blanca
+    Image.fromarray(img).convert("RGB").save(tmp_path / "f.png")
+    left, pad = relief._crop(tmp_path / "f.png", relief.ReliefParams(crop=(0.0, 0.0, 0.5, 1.0)))
+    assert pad == (0, 0, 0, 0)
+    assert np.asarray(left.convert("L")).max() < 10
+    right, _ = relief._crop(tmp_path / "f.png", relief.ReliefParams(zoom=2.0, center=(1.0, 0.5)))
+    assert np.asarray(right.convert("L")).min() > 245           # el centro se ajusta para no salirse de la foto
+    k1 = relief._key(tmp_path / "f.png", relief.ReliefParams())
+    assert k1 != relief._key(tmp_path / "f.png", relief.ReliefParams(crop=(0.0, 0.0, 0.5, 1.0)))
+
+
+def test_zoom_menor_que_1_deja_campo_liso(tmp_path):
+    """Con zoom < 1 la foto entera cabe en la pieza y alrededor el relieve queda a 0 (campo liso)."""
+    from PIL import Image
+    from litofania import relief
+    y, x = np.mgrid[:300, :600]
+    Image.fromarray((128 + 100 * np.sin(x / 9.0) * np.cos(y / 7.0)).astype(np.uint8)).convert("RGB").save(tmp_path / "f.png")
+    p = relief.ReliefParams(method="sin-ia", background="no", aspect=1.0, zoom=0.5)
+    img, pad = relief._crop(tmp_path / "f.png", p)
+    left, top, right, bottom = pad
+    assert left == right == 0 and top > 100 and bottom > 100          # foto 2:1 en una pieza cuadrada
+    assert img.width + left + right == img.height + top + bottom == relief.WORK_PX
+    rm = relief.compute(tmp_path / "f.png", p, tmp_path)
+    assert rm.rel.shape == (relief.WORK_PX, relief.WORK_PX)
+    assert rm.rel[:top].max() == 0 and rm.rel[-bottom:].max() == 0
+    assert rm.rel[top + 30:-bottom - 30].std() > 0.05
