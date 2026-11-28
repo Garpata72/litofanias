@@ -17,13 +17,14 @@ from litofania.heightmap import ROTATIONS, crop_window
 from litofania.medal import MedalParams
 
 WORK_PX = 800          # resolución de trabajo validada: la compresión del gradiente depende de ella
-BACKGROUND = ("auto", "si", "no")
+BACKGROUND = ("auto", "si", "no", "silueta")
 
 
 @dataclass
 class ReliefParams:
     method: str = "large"          # da3l | da3 | large | small | sin-ia
-    background: str = "auto"       # auto | si | no
+    background: str = "auto"       # auto | si | no | silueta (la elegida con clics)
+    silhouette: Path | None = None # PNG de la silueta elegida con clics (al tamaño de la foto enderezada)
     aspect: float = 1.0            # ancho / alto de la pieza
     rotate: int = 0
     zoom: float = 1.0
@@ -54,8 +55,21 @@ def default_method() -> str:
     return "sin-ia"
 
 
+def background_model() -> str | None:
+    """El mejor modelo de quitar el fondo que haya descargado."""
+    if models.ort_available():
+        for key in ("birefnet_full", "birefnet"):
+            if models.installed(key):
+                return key
+    return None
+
+
 def _crop(path: Path, p: ReliefParams) -> Image.Image:
-    img = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    return _frame(ImageOps.exif_transpose(Image.open(path)).convert("RGB"), p)
+
+
+def _frame(img: Image.Image, p: ReliefParams) -> Image.Image:
+    """Giro y encuadre de la pieza a WORK_PX; vale para la foto y para su silueta."""
     if p.rotate in ROTATIONS:
         img = img.transpose(ROTATIONS[p.rotate])
     x, y, w, h = crop_window(img.width, img.height, p.aspect, max(p.zoom, 1.0), p.center)
@@ -107,11 +121,20 @@ def compute(path: Path, p: ReliefParams, cache_dir: Path) -> ReliefMap:
     d = _cached(cache_dir / f"{_key(path, p, 'depth2', method)}.npy", make_depth)
 
     mask, note = None, ""
-    if p.background != "no" and models.ort_available() and models.installed("birefnet"):
+    bg = background_model()
+    if p.background == "silueta":
+        if p.silhouette is None or not p.silhouette.exists():
+            note = "no hay silueta: márcala con clics en «Elegir con clics»"
+        else:
+            with Image.open(p.silhouette) as sil:
+                full = sil.convert("L").resize(ImageOps.exif_transpose(Image.open(path)).size, Image.Resampling.BILINEAR)
+            mask = np.asarray(_frame(full.convert("RGB"), p).convert("L").resize(size), np.float32) / 255.0
+            note = "fondo quitado con tu selección"
+    elif p.background != "no" and bg:
         def make_mask():
-            s, _ = models.session("birefnet", False)      # en el procesador: en la gráfica compite con la profundidad
+            s, _ = models.session(bg, True)
             return background.subject_mask(s, img, size)
-        m = _cached(cache_dir / f"{_key(path, p, 'mask')}.npy", make_mask)
+        m = _cached(cache_dir / f"{_key(path, p, 'mask', bg)}.npy", make_mask)
         ok, coverage, share = background.dominant(m)
         if p.background == "si" or ok:
             mask = m

@@ -226,3 +226,17 @@ body:not(.modo-relieve) [data-modo="relieve"] { display: none !important; }
 .sidehead #btnMejorar { margin-left: auto; padding: .15rem .55rem; }
 .sidehead #btnMejorar[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 .mejorar #m_go { align-self: flex-start; }
+
+/* Elegir el motivo con clics */
+#r_pick { align-self: flex-start; }
+#selDlg { position: fixed; inset: 0; z-index: 60; background: rgba(6, 6, 9, .92); display: flex; flex-direction: column; }
+#selDlg[hidden] { display: none; }
+.selbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; padding: .7rem 1rem; border-bottom: 1px solid #2a2a33; }
+.selbar .hint { margin: 0; }
+.selbar .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; border: 2px solid #fff; vertical-align: -1px; }
+.selbar .dot.si { background: #22c55e; }
+.selbar .dot.no { background: #ef4444; }
+.selstage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 1rem; }
+.selwrap { position: relative; line-height: 0; }
+#selImg { max-width: calc(100vw - 2rem); max-height: calc(100vh - 6rem); user-select: none; -webkit-user-drag: none; }
+#selCanvas { position: absolute; inset: 0; cursor: crosshair; }

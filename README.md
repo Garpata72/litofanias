@@ -85,6 +85,11 @@ Arriba, junto al logo, el conmutador **Litofanía / Bajorrelieve** cambia el pan
 
 Al generar se abre el visor 3D y salen el STL, el 3MF y el archivo de **ajustes de impresión** para la Ender 3 V3 KE con los nombres de las opciones en Orca Slicer, Bambu Studio y Cura. El mapa de profundidad y la máscara se guardan en `datos/cache`, así que cambiar tamaño, grosor o forma es inmediato. Sin onnxruntime o sin modelos sigue funcionando «Sin IA».
 
+### Quitar el fondo
+
+- **Automático** usa el mejor BiRefNet descargado: el **completo** (MIT, 928 MB, más preciso en bordes y zonas oscuras) o el **lite** (224 MB). Ahora va por la gráfica.
+- **Elegido con clics**: el botón «Elegir con clics…» abre la foto; clic en lo que quieres conservar (punto verde) y clic derecho o Mayús+clic en lo que no (punto rojo). Usa **SAM 2.1 Base+** (Apache-2.0, 312 MB): la primera vez tarda unos segundos en mirar la foto y luego cada clic es casi instantáneo. La silueta se guarda por foto (`datos/siluetas/`) y sirve aunque cambies el encuadre o el giro. Es lo indicado para paneles con varias figuras o cuando el automático se equivoca.
+
 ## Bajorrelieves: prueba de mapas de profundidad (fase 0)
 
 Primer paso para hacer monedas y medallones en relieve a partir de una foto: comparar cómo calcula la profundidad cada método con tus propias fotos, todo en tu ordenador.

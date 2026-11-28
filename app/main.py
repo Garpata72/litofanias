@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
 from app import storage
@@ -26,7 +26,7 @@ from litofania.heightmap import FlatParams
 from litofania import printing
 from litofania import text as engraving
 from litofania import accessories
-from litofania import enhance, marigold, models, relief
+from litofania import enhance, marigold, models, relief, segment
 from litofania.basrelief import shade
 from litofania.medal import MedalParams, build as medal_build
 from litofania.shapes import _masked_flat
@@ -596,13 +596,68 @@ def enhance_image(image_id: str, req: EnhanceRequest) -> dict:
     return {**nuevo, "segundos": round(r.segundos, 1), "dispositivo": r.dispositivo, "caras": r.caras}
 
 
+# ───────── Elegir el motivo con clics (SAM 2.1) ─────────
+
+class SilhouetteRequest(BaseModel):
+    puntos: list[tuple[float, float, int]] = Field(min_length=1, max_length=40)   # x, y en 0..1; 1 = sí, 0 = no
+    gpu: bool = True
+
+
+def _silhouette_paths(image_id: str) -> tuple[Path, Path]:
+    if not image_id.isalnum():
+        raise HTTPException(404, "Imagen no encontrada")
+    return storage.SILHOUETTES / f"{image_id}.png", storage.SILHOUETTES / f"{image_id}.json"
+
+
+@app.get("/api/siluetas/{image_id}.png")
+def get_silhouette_png(image_id: str) -> FileResponse:
+    png, _ = _silhouette_paths(image_id)
+    if not png.exists():
+        raise HTTPException(404, "Todavía no hay silueta")
+    return FileResponse(png, media_type="image/png")
+
+
+@app.get("/api/siluetas/{image_id}")
+def get_silhouette(image_id: str) -> dict:
+    png, js = _silhouette_paths(image_id)
+    if not png.exists() or not js.exists():
+        return {"puntos": [], "png": None}
+    return {"puntos": json.loads(js.read_text(encoding="utf-8")), "png": f"/api/siluetas/{image_id}.png?v={png.stat().st_mtime_ns}"}
+
+
+@app.post("/api/siluetas/{image_id}")
+def make_silhouette(image_id: str, req: SilhouetteRequest) -> dict:
+    """Calcula la silueta del motivo a partir de los clics y la guarda (la usa el bajorrelieve con fondo «silueta»)."""
+    path = storage.image_path(image_id)
+    if path is None:
+        raise HTTPException(404, "Imagen no encontrada")
+    if not models.ort_available() or not models.installed("sam2"):
+        raise HTTPException(409, "Descarga antes SAM 2.1 en el panel de Bajorrelieve (una sola vez)")
+    with Image.open(path) as im:
+        rgb = ImageOps.exif_transpose(im).convert("RGB")
+    t0 = time.perf_counter()
+    prob, device = segment.mask(f"{image_id}:{path.stat().st_mtime_ns}", rgb, req.puntos, req.gpu)
+    png, js = _silhouette_paths(image_id)
+    Image.fromarray((prob * 255 + 0.5).astype(np.uint8)).save(png)
+    js.write_text(json.dumps(req.puntos), encoding="utf-8")
+    return {"puntos": req.puntos, "png": f"/api/siluetas/{image_id}.png?v={png.stat().st_mtime_ns}",
+            "cobertura": round(float((prob > 0.5).mean()), 3), "segundos": round(time.perf_counter() - t0, 2), "dispositivo": device}
+
+
+@app.delete("/api/siluetas/{image_id}")
+def delete_silhouette(image_id: str) -> dict:
+    for p in _silhouette_paths(image_id):
+        p.unlink(missing_ok=True)
+    return {"ok": True}
+
+
 # ───────── Bajorrelieves (monedas, medallones) ─────────
 
 @app.get("/api/modelos")
 def list_models() -> dict:
     return {"ort": models.ort_available(), "predeterminado": relief.default_method(),
             "marigold": marigold.available(),
-            "modelos": [models.state(k) for k in ("large", "da3", "da3l", "small", "birefnet")]}
+            "modelos": [models.state(k) for k in ("large", "da3", "da3l", "small", "birefnet_full", "birefnet", "sam2")]}
 
 
 @app.post("/api/modelos/{clave}/instalar")
@@ -618,7 +673,7 @@ def install_model(clave: str) -> dict:
 class ReliefRequest(BaseModel):
     imagen_id: str
     metodo: Literal["marigold", "large", "da3", "da3l", "small", "sin-ia"] = "da3"
-    fondo: Literal["auto", "si", "no"] = "auto"
+    fondo: Literal["auto", "si", "no", "silueta"] = "auto"
     forma: Literal["circulo", "ovalo", "redondeado", "escudo"] = "circulo"
     ancho: float = Field(50.0, ge=20, le=200)
     alto: float = Field(50.0, ge=20, le=200)
@@ -656,7 +711,7 @@ def make_relief(req: ReliefRequest) -> dict:
         raise HTTPException(422, "El aro es demasiado ancho para ese tamaño")
     try:
         rm = relief.compute(path, relief.ReliefParams(
-            method=req.metodo, background=req.fondo, aspect=req.ancho / height, rotate=req.girar, zoom=req.zoom,
+            method=req.metodo, background=req.fondo, silhouette=storage.SILHOUETTES / f"{req.imagen_id}.png", aspect=req.ancho / height, rotate=req.girar, zoom=req.zoom,
             center=(req.centro_x, req.centro_y), compress=req.compresion, detail=req.textura, sharpen=req.nitidez, volume=req.volumen),
             storage.ROOT / "cache")
     except FileNotFoundError as e:

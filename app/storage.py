@@ -11,6 +11,7 @@ IMAGES = ROOT / "imagenes"
 MODELS = ROOT / "stl"
 MASKS = ROOT / "mascaras"
 TEXTURES = ROOT / "texturas"
+SILHOUETTES = ROOT / "siluetas"     # motivo elegido con clics (SAM): <id>.png y <id>.json con los puntos
 PRESETS = ROOT / "plantillas.json"
 
 
@@ -19,6 +20,7 @@ def ensure_dirs() -> None:
     MODELS.mkdir(parents=True, exist_ok=True)
     MASKS.mkdir(parents=True, exist_ok=True)
     TEXTURES.mkdir(parents=True, exist_ok=True)
+    SILHOUETTES.mkdir(parents=True, exist_ok=True)
 
 
 def new_id() -> str:

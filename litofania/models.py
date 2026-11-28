@@ -26,7 +26,7 @@ class Modelo:
     sha256: str
     mb: int
     licencia: str
-    uso: str                 # "profundidad", "fondo", "ampliar", "caras" o "detector": de cada uso se mantiene un solo modelo cargado en la app
+    uso: str                 # "profundidad", "fondo", "seleccion", "ampliar", "caras" o "detector": de cada uso se mantiene un solo modelo cargado en la app
     extra: tuple = ()        # archivos que van con el modelo: (archivo, url, sha256); ONNX los busca junto a él
 
 
@@ -56,6 +56,19 @@ MODELOS = {
     "birefnet": Modelo("birefnet", "BiRefNet lite (quitar el fondo)", "birefnet-lite.onnx",
                        f"{HF}/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx",
                        "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333", 224, "MIT", "fondo"),
+    "birefnet_full": Modelo("birefnet_full", "BiRefNet completo (quitar el fondo, más preciso)", "birefnet-full.onnx",
+                            f"{HF}/BiRefNet-ONNX/resolve/main/onnx/model.onnx",
+                            "58f621f00f5d756097615970a88a791584600dcf7c45b18a0a6267535a1ebd3c", 928, "MIT", "fondo"),
+    "sam2": Modelo("sam2", "SAM 2.1 Base+ (elegir el motivo con clics)", "sam2.1-base-plus/vision_encoder.onnx",
+                   "https://huggingface.co/onnx-community/sam2.1-hiera-base-plus-ONNX/resolve/main/onnx/vision_encoder.onnx",
+                   "6fd992cf796e6ad5a29f3b92a127f2ce33f7f320d63c8b3f02bf3775f5f692f4", 312, "Apache-2.0", "seleccion",
+                   (("sam2.1-base-plus/vision_encoder.onnx_data", "https://huggingface.co/onnx-community/sam2.1-hiera-base-plus-ONNX/resolve/main/onnx/vision_encoder.onnx_data",
+                     "f8a5f1b14d02eb7ed3b3576ad6774b8ebcfef6cc20674d5f316d6144c60a08a5"),
+                    ("sam2.1-base-plus/prompt_encoder_mask_decoder.onnx", "https://huggingface.co/onnx-community/sam2.1-hiera-base-plus-ONNX/resolve/main/onnx/prompt_encoder_mask_decoder.onnx",
+                     "f39eeec20243ed1c8f2cd013812e77813d937ddbc800fa4bc703761adc7e63cd"),
+                    ("sam2.1-base-plus/prompt_encoder_mask_decoder.onnx_data",
+                     "https://huggingface.co/onnx-community/sam2.1-hiera-base-plus-ONNX/resolve/main/onnx/prompt_encoder_mask_decoder.onnx_data",
+                     "445cd3f72a218815db10e336f4f1c46a6eb2713a0160a85af5365134607f32a7"))),
     "esrgan": Modelo("esrgan", "Real-ESRGAN x4plus (ampliar y limpiar)", "real-esrgan-x4.onnx",
                      "https://huggingface.co/facefusion/models-3.0.0/resolve/main/real_esrgan_x4.onnx",
                      "afa7fa42eed0315a3d7b2a54e79e4e44a672d3c0889c2828c4f84c9ab91edb0b", 67, "BSD-3-Clause", "ampliar"),
@@ -168,21 +181,22 @@ def gpu_providers() -> list[str]:
 DEVICE_NAMES = {"CPUExecutionProvider": "procesador", "DmlExecutionProvider": "gráfica (DirectML)",
                 "CUDAExecutionProvider": "gráfica (CUDA)"}
 
-_SESSIONS: dict[tuple[str, bool], tuple] = {}
+_SESSIONS: dict[tuple, tuple] = {}
 
 
-def session(clave: str, gpu: bool = True, evict: bool = True):
+def session(clave: str, gpu: bool = True, evict: bool = True, archivo: str | None = None):
     """(sesión, proveedor) del modelo, creada una vez. Con `evict` se descarta el otro modelo del mismo uso
-    (así en la app solo hay un modelo de profundidad y uno de fondo en memoria)."""
+    (así en la app solo hay un modelo de profundidad y uno de fondo en memoria). `archivo` abre otro .onnx del
+    mismo modelo (p. ej. el decodificador de SAM), relativo a la carpeta de modelos."""
     import onnxruntime as ort
     gpu = gpu and bool(gpu_providers())
-    key = (clave, gpu)
+    key = (clave, gpu) if archivo is None else (clave, gpu, archivo)
     with _LOCK:
         if key in _SESSIONS:
             return _SESSIONS[key]
         if evict:
             uso = MODELOS[clave].uso
-            for k in [k for k in _SESSIONS if k != key and MODELOS[k[0]].uso == uso]:
+            for k in [k for k in _SESSIONS if k[0] != clave and MODELOS[k[0]].uso == uso]:
                 del _SESSIONS[k]
     so = ort.SessionOptions()
     so.log_severity_level = 3
@@ -191,7 +205,7 @@ def session(clave: str, gpu: bool = True, evict: bool = True):
         providers = gpu_providers()[:1] + providers
         so.enable_mem_pattern = False                       # lo pide DirectML
         so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-    s = ort.InferenceSession(str(path(clave)), so, providers=providers)
+    s = ort.InferenceSession(str(MODELOS_DIR / archivo if archivo else path(clave)), so, providers=providers)
     with _LOCK:
         _SESSIONS[key] = (s, s.get_providers()[0])
         return _SESSIONS[key]
