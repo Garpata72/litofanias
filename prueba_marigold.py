@@ -106,7 +106,7 @@ def main() -> int:
         try:
             carpeta = out / f.stem
             carpeta.mkdir(exist_ok=True)
-            img = relief._crop(f, relief.ReliefParams())              # recorte cuadrado a 800 px, como la app
+            img, _ = relief._crop(f, relief.ReliefParams())           # recorte cuadrado a 800 px, como la app
             size = img.size
             gray = np.asarray(img.convert("L"), dtype=np.float32) / 255.0
             mask = None

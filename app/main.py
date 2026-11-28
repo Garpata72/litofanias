@@ -587,7 +587,7 @@ class ReliefRequest(BaseModel):
     volumen: float = Field(0.4, ge=0, le=1)
     girar: int = 0
     recorte: tuple[float, float, float, float] | None = None   # x, y, ancho, alto en fracciones (tras girar)
-    zoom: float = Field(1.0, ge=1, le=6)
+    zoom: float = Field(1.0, ge=0.25, le=6)
     centro_x: float = Field(0.5, ge=0, le=1)
     centro_y: float = Field(0.5, ge=0, le=1)
     colgar: bool = False

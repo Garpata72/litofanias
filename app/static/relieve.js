@@ -19,17 +19,17 @@ const Relieve = (() => {
 
   /* ───────── Encuadre ─────────
      La vista «Encuadre» muestra la pieza con su forma y la foto colocada como la recorta el servidor
-     (relief._crop: giro, recorte y luego crop_window con zoom ≥ 1, el centro ajustado para no salirse de la foto).
+     (relief.frame: giro, recorte y luego crop_window; con zoom < 1 la foto queda entera dentro de la pieza y el
+     resto es campo liso).
      Se arrastra para mover la foto, la rueda o los botones − + acercan y el doble clic la centra. */
-  const FRAME_MAX = 560, ZMIN = 1, ZMAX = 6;
+  const FRAME_MAX = 560, ZMIN = 0.25, ZMAX = 6;
   const aspect = () => (read("r_forma") === "circulo" ? 1 : Math.max(1, read("r_ancho")) / Math.max(1, read("r_alto")));
-  function window_() {   // trozo de la foto (en píxeles de src) que ocupa la pieza, como crop_window + el ajuste de _crop
+  function window_() {   // trozo de la foto (en píxeles de src) que ocupa la pieza, como relief.frame
     const W = src.width, H = src.height, a = aspect(), z = Math.max(ZMIN, read("r_zoom"));
+    const fit = (c, n, size) => (size <= n ? Math.min(Math.max(c, 0), n - size) : Math.min(Math.max(c, n - size), 0));
     let w, h;
     if (W / H > a) { h = H / z; w = h * a; } else { w = W / z; h = w / a; }
-    const x = Math.min(Math.max(read("r_cx") * W - w / 2, 0), W - w);
-    const y = Math.min(Math.max(read("r_cy") * H - h / 2, 0), H - h);
-    return { x, y, w, h };
+    return { x: fit(read("r_cx") * W - w / 2, W, w), y: fit(read("r_cy") * H - h / 2, H, h), w, h };
   }
   function shieldMask(rows, cols) {   // como medal.shield_mask
     const m = new Uint8Array(rows * cols), k = 1.5;
@@ -80,6 +80,8 @@ const Relieve = (() => {
     const ctx = cv.getContext("2d");
     ctx.fillStyle = "#0e1116";
     ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = "#3a3f47";                       // campo liso, donde no llega la foto (zoom < 100 %)
+    ctx.fillRect(M, M, w, h);
     const k = w / win.w;
     ctx.drawImage(src, M - win.x * k, M - win.y * k, src.width * k, src.height * k);
     ctx.fillStyle = "rgba(14, 17, 22, 0.7)";       // la foto que se queda fuera, atenuada
