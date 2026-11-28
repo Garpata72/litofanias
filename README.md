@@ -70,11 +70,25 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
+## Mejorar foto (IA local)
+
+El botón **✨ Mejorar** junto a «Imágenes» crea una copia de la foto abierta (la original no se toca) que vale para todos los modos:
+
+- **Ampliar ×2 / ×4 y limpiar** con Real-ESRGAN x4plus (BSD-3, 67 MB): más píxeles y sin ruido ni bloques de JPEG. «Solo limpiar» mantiene el tamaño.
+- **Recuperar caras** con YuNet (MIT, 1 MB) para encontrarlas y GFPGAN 1.4 (Apache-2.0, 325 MB) para rehacerlas. «Fuerza en caras» mezcla con la original: menos fuerza conserva más el parecido.
+
+Los modelos se descargan una vez desde el propio panel (comprobados con SHA-256) y corren con ONNX Runtime (DirectML en Windows). `probar_mejorar.bat` (arrastra fotos o una carpeta) deja en `resultados_mejorar/` las copias ×2 y ×4, una comparativa y los tiempos en tu gráfica.
+
 ## Bajorrelieves en la app
 
 Arriba, junto al logo, el conmutador **Litofanía / Bajorrelieve** cambia el panel. En Bajorrelieve eliges el método (IA grande, IA pequeña o sin IA), si quitar el fondo (automático, sí, no), la forma (círculo, óvalo, redondeado, escudo), el tamaño, la base, el relieve, el reborde (0 por defecto: el relieve llega a ras del canto, como una moneda real), el campo cóncavo, la nitidez, la compresión y la textura, el zoom y el centro de la foto y la pestaña para colgar. Los modelos se descargan desde el propio panel (una sola vez, con comprobación SHA-256) y después todo funciona sin internet.
 
 Al generar se abre el visor 3D y salen el STL, el 3MF y el archivo de **ajustes de impresión** para la Ender 3 V3 KE con los nombres de las opciones en Orca Slicer, Bambu Studio y Cura. El mapa de profundidad y la máscara se guardan en `datos/cache`, así que cambiar tamaño, grosor o forma es inmediato. Sin onnxruntime o sin modelos sigue funcionando «Sin IA».
+
+### Quitar el fondo
+
+- **Automático** usa el mejor BiRefNet descargado: el **completo** (MIT, 928 MB, más preciso en bordes y zonas oscuras) o el **lite** (224 MB). Ahora va por la gráfica.
+- **Elegido con clics**: el botón «Elegir con clics…» abre la foto; clic en lo que quieres conservar (punto verde) y clic derecho o Mayús+clic en lo que no (punto rojo). Usa **SAM 2.1 Base+** (Apache-2.0, 312 MB): la primera vez tarda unos segundos en mirar la foto y luego cada clic es casi instantáneo. La silueta se guarda por foto (`datos/siluetas/`) y sirve aunque cambies el encuadre o el giro. Es lo indicado para paneles con varias figuras o cuando el automático se equivoca.
 
 ## Bajorrelieves: prueba de mapas de profundidad (fase 0)
 
@@ -98,3 +112,5 @@ Fotos recomendadas: JPEG de calidad alta o PNG, de 2000 a 4000 px en el lado cor
 `probar_marigold.bat` (arrastra fotos o una carpeta) compara Marigold v1.1, un modelo de difusión, con Depth Anything V3. Usa un entorno aparte, `.venv-marigold`, con PyTorch y CUDA (la primera vez instala unos 3 GB y descarga 2,6 GB de modelo) y deja en `resultados_marigold/` una hoja comparativa y una moneda de prueba por método. Marigold v2 no se prueba: está construido sobre Qwen-Image-Edit (más de 20 GB) y no cabe en una tarjeta de 6 GB. En la app, el control **Volumen** del panel de Bajorrelieve conserva parte de la forma global (nariz, mejillas) que la compresión del relieve aplana.
 
 **Marigold en la app:** ejecuta `instalar_marigold.bat` una vez (crea `.venv-marigold`, instala PyTorch y baja el modelo). Después aparece como método «Marigold» en Bajorrelieve y es el que se propone por defecto. La app lo lanza como proceso aparte (`marigold_worker.py`), tarda unos 30-40 s por foto en una GTX 1060 y el mapa queda en caché, así que cambiar tamaño, relieve o volumen es inmediato. Si Marigold falla o no está, funcionan Depth Anything V3 y V2 como antes.
+
+**Gráficas RTX 50 (Blackwell, p. ej. RTX 5060 Ti):** necesitan PyTorch para CUDA 12.8 o más; `instalar_marigold.bat` instala cu128 (cu130 y cu126 de respaldo) y al terminar dice si PyTorch ve la gráfica (`python marigold_worker.py --comprobar`). Si ya tenías `.venv-marigold` de antes, vuelve a ejecutar `instalar_marigold.bat` una vez y reinstala PyTorch solo.

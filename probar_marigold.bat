@@ -32,13 +32,16 @@ set "VPY=.venv-marigold\Scripts\python.exe"
 fc /b requirements-marigold.txt .venv-marigold\requirements.instalado >nul 2>nul
 if errorlevel 1 (
   echo Instalando PyTorch con CUDA, solo la primera vez. Puede tardar varios minutos...
-  "%VPY%" -m pip install --disable-pip-version-check torch --index-url https://download.pytorch.org/whl/cu126
-  if errorlevel 1 "%VPY%" -m pip install --disable-pip-version-check torch --index-url https://download.pytorch.org/whl/cu121
-  if errorlevel 1 "%VPY%" -m pip install --disable-pip-version-check torch --index-url https://download.pytorch.org/whl/cu118
+  "%VPY%" -m pip uninstall -y -q torch >nul 2>nul
+  rem RTX 50 (Blackwell) necesita CUDA 12.8 o mas; cu126 queda de respaldo para graficas antiguas.
+  "%VPY%" -m pip install --disable-pip-version-check torch --index-url https://download.pytorch.org/whl/cu128
+  if errorlevel 1 "%VPY%" -m pip install --disable-pip-version-check torch --index-url https://download.pytorch.org/whl/cu130
+  if errorlevel 1 "%VPY%" -m pip install --disable-pip-version-check torch --index-url https://download.pytorch.org/whl/cu126
   if errorlevel 1 goto :torch
   echo Instalando el resto de librerias...
   "%VPY%" -m pip install --disable-pip-version-check -r requirements-marigold.txt
   if errorlevel 1 goto :error
+  "%VPY%" marigold_worker.py --comprobar
   copy /y requirements-marigold.txt .venv-marigold\requirements.instalado >nul
 )
 
