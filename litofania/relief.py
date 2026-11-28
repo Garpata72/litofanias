@@ -26,6 +26,7 @@ class ReliefParams:
     background: str = "auto"       # auto | si | no
     aspect: float = 1.0            # ancho / alto de la pieza
     rotate: int = 0
+    crop: tuple[float, float, float, float] | None = None   # recorte x, y, ancho, alto en fracciones (tras girar)
     zoom: float = 1.0
     center: tuple[float, float] = (0.5, 0.5)
     compress: float = 4.0
@@ -58,6 +59,12 @@ def _crop(path: Path, p: ReliefParams) -> Image.Image:
     img = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
     if p.rotate in ROTATIONS:
         img = img.transpose(ROTATIONS[p.rotate])
+    if p.crop is not None:      # el mismo recorte que la vista «Recortar» (como en la litofanía)
+        cx, cy, cw, ch = p.crop
+        box = (round(cx * img.width), round(cy * img.height), round((cx + cw) * img.width), round((cy + ch) * img.height))
+        if box[2] - box[0] >= 2 and box[3] - box[1] >= 2:
+            img = img.crop(box)
+    # Mismo encuadre que dibuja la vista «Encuadre» del modo Bajorrelieve (relieve.js): si cambia uno, cambiar el otro.
     x, y, w, h = crop_window(img.width, img.height, p.aspect, max(p.zoom, 1.0), p.center)
     x = min(max(x, 0.0), img.width - w)
     y = min(max(y, 0.0), img.height - h)
@@ -68,7 +75,7 @@ def _crop(path: Path, p: ReliefParams) -> Image.Image:
 
 def _key(path: Path, p: ReliefParams, *extra: str) -> str:
     st = path.stat()
-    raw = "|".join([path.name, str(st.st_size), str(st.st_mtime_ns), str(p.rotate), f"{p.aspect:.4f}",
+    raw = "|".join([path.name, str(st.st_size), str(st.st_mtime_ns), str(p.rotate), str(p.crop), f"{p.aspect:.4f}",
                     f"{max(p.zoom, 1.0):.3f}", f"{p.center[0]:.3f},{p.center[1]:.3f}", *extra])
     return hashlib.sha1(raw.encode()).hexdigest()[:16]
 

@@ -141,6 +141,8 @@ body.side-hidden #side { display: none; }
 .stage img, .stage canvas { max-width: 100%; max-height: calc(100vh - 14rem); display: block; }
 .view figcaption.withtools { display: flex; align-items: center; gap: .5rem; }
 .withtools .tools { margin-left: auto; display: flex; gap: .3rem; }
+.zoomchips { display: inline-flex; align-items: center; gap: .3rem; }
+.zoomchips .mute { white-space: nowrap; min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; }
 .chip {
   font: 600 .74rem var(--display); letter-spacing: .04em; text-transform: none; color: var(--text);
   background: var(--bed); border: 1px solid var(--line); border-radius: var(--r); padding: .2rem .55rem; cursor: pointer;

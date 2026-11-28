@@ -331,6 +331,8 @@ def test_relief_without_ai(client, tmp_path, monkeypatch):
         assert client.get(info[key]).status_code == 200, key
     text = client.get(info["ajustes"]).text
     assert "Ender 3 V3 KE" in text and "EN CURA" in text and "ORCA" in text
+    assert client.post("/api/bajorrelieves", json={**body, "recorte": [0.1, 0.2, 0.5, 0.6], "zoom": 1.5}).status_code == 200
+    assert client.post("/api/bajorrelieves", json={**body, "recorte": [0.8, 0, 0.5, 1]}).status_code == 422
     assert client.post("/api/bajorrelieves", json={**body, "metodo": "large"}).status_code == 409
     assert client.get("/api/bajorrelieves/nada.stl").status_code == 404
     assert client.get("/api/modelos").json()["predeterminado"] in ("sin-ia", "small", "large", "da3", "marigold")

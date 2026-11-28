@@ -103,3 +103,18 @@ def test_marigold_en_proceso_aparte(tmp_path, monkeypatch):
     assert d.shape == (60, 80) and device.startswith("gráfica") and 0 <= d.min() and d.max() <= 1
     monkeypatch.setattr(marigold, "WORKER", tmp_path / "no-existe.py")
     assert not marigold.available()
+
+
+def test_recorte_y_encuadre_del_relieve(tmp_path):
+    """El relieve usa el recorte de la vista «Recortar» y el encuadre (zoom y centro) de la vista «Encuadre»."""
+    from PIL import Image
+    from litofania import relief
+    img = np.zeros((200, 400), np.uint8)
+    img[:, 200:] = 255                          # mitad izquierda negra, derecha blanca
+    Image.fromarray(img).convert("RGB").save(tmp_path / "f.png")
+    left = relief._crop(tmp_path / "f.png", relief.ReliefParams(crop=(0.0, 0.0, 0.5, 1.0)))
+    assert np.asarray(left.convert("L")).max() < 10
+    right = relief._crop(tmp_path / "f.png", relief.ReliefParams(zoom=2.0, center=(1.0, 0.5)))
+    assert np.asarray(right.convert("L")).min() > 245           # el centro se ajusta para no salirse de la foto
+    k1 = relief._key(tmp_path / "f.png", relief.ReliefParams())
+    assert k1 != relief._key(tmp_path / "f.png", relief.ReliefParams(crop=(0.0, 0.0, 0.5, 1.0)))

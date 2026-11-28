@@ -592,6 +592,7 @@ function draw() {
   store.set("params", p);
   updateSummary(p, ok);
   if (!current || !source.complete || !source.naturalWidth || !srcVersion) return;
+  if (!cropMode && window.Relieve?.drawFrame()) return;   // modo Bajorrelieve: su propio encuadre (relieve.js)
 
   const flat = p.forma === "plana";
   if (customMask(p) && !(maskImg.complete && maskImg.naturalWidth)) return;   // se redibuja al cargar
@@ -1132,7 +1133,7 @@ cvFrame.addEventListener("pointerdown", (e) => {
     }
     return;
   }
-  if (!current || !framable(readParams())) return;
+  if (!current || window.Relieve?.on() || !framable(readParams())) return;
   dragFrom = { x: e.clientX, y: e.clientY, cx: frame.cx, cy: frame.cy };
   cvFrame.setPointerCapture(e.pointerId);
 });
@@ -1170,13 +1171,14 @@ const endDrag = () => {
 cvFrame.addEventListener("pointerup", endDrag);
 cvFrame.addEventListener("pointercancel", endDrag);
 cvFrame.addEventListener("wheel", (e) => {
-  if (!current || cropMode || !framable(readParams())) return;
+  if (!current || cropMode || window.Relieve?.on() || !framable(readParams())) return;
   e.preventDefault();
   setFrame({ zoom: frame.zoom * Math.exp(-e.deltaY * 0.0015) });
 }, { passive: false });
 cvFrame.addEventListener("dblclick", () => {
   if (!current) return;
   if (cropMode) setCrop({ x: 0, y: 0, w: 1, h: 1 });
+  else if (window.Relieve?.on()) window.Relieve.resetFrame();
   else setFrame({ zoom: 1, cx: 0.5, cy: 0.5 });
 });
 
