@@ -26,7 +26,7 @@ from litofania.heightmap import FlatParams
 from litofania import printing
 from litofania import text as engraving
 from litofania import accessories
-from litofania import marigold, models, relief
+from litofania import enhance, marigold, models, relief
 from litofania.basrelief import shade
 from litofania.medal import MedalParams, build as medal_build
 from litofania.shapes import _masked_flat
@@ -549,6 +549,51 @@ def download_settings(image_id: str, shape: str) -> FileResponse:
     name = Path(meta.get("nombre", image_id)).stem
     return FileResponse(path, media_type="text/plain; charset=utf-8", filename=f"ajustes-{shape}-{name}.txt")
 
+
+
+# ───────── Mejorar foto (ampliar, limpiar, caras) ─────────
+
+class EnhanceRequest(BaseModel):
+    escala: Literal[0, 1, 2, 4] = 2          # 0 = sin ampliar ni limpiar, 1 = solo limpiar
+    caras: bool = True
+    fuerza: float = Field(0.7, ge=0.1, le=1.0)
+    gpu: bool = True
+
+
+@app.get("/api/mejorar/modelos")
+def enhance_models() -> dict:
+    return {"ort": models.ort_available(), "modelos": [models.state(k) for k in ("esrgan", "gfpgan", "yunet")]}
+
+
+_ENHANCE_LOCK = threading.Lock()
+
+
+@app.post("/api/imagenes/{image_id}/mejorar")
+def enhance_image(image_id: str, req: EnhanceRequest) -> dict:
+    """Crea una copia mejorada de la imagen (la original no se toca) y devuelve su ficha."""
+    path, meta = storage.image_path(image_id), storage.get_meta(image_id)
+    if path is None or meta is None:
+        raise HTTPException(404, "Imagen no encontrada")
+    if not req.escala and not req.caras:
+        raise HTTPException(400, "Elige ampliar, limpiar o recuperar caras")
+    if not models.ort_available():
+        raise HTTPException(409, "Falta onnxruntime: ejecuta iniciar.bat de nuevo para instalarlo")
+    faltan = [models.MODELOS[k].nombre for k in enhance.needed(req.escala, req.caras) if not models.installed(k)]
+    if faltan:
+        raise HTTPException(409, "Descarga antes: " + ", ".join(faltan))
+    with _ENHANCE_LOCK, Image.open(path) as img:
+        img.load()
+        try:
+            r = enhance.enhance(img, req.escala, req.caras, req.fuerza, req.gpu)
+        except MemoryError:
+            raise HTTPException(507, "No hay memoria suficiente: prueba con ×2 o sin ampliar")
+    new_id = storage.new_id()
+    r.imagen.save(storage.IMAGES / f"{new_id}.png", optimize=False, compress_level=3)
+    base = meta["nombre"].rsplit(".", 1)[0]
+    nuevo = {"id": new_id, "nombre": f"{base} (mejorada).png", "ancho": r.imagen.width, "alto": r.imagen.height,
+             "creada": time.time(), "origen": image_id, "mejora": r.pasos}
+    storage.save_meta(new_id, nuevo)
+    return {**nuevo, "segundos": round(r.segundos, 1), "dispositivo": r.dispositivo, "caras": r.caras}
 
 
 # ───────── Bajorrelieves (monedas, medallones) ─────────

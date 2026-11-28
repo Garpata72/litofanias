@@ -221,3 +221,8 @@ body:not(.modo-relieve) [data-modo="relieve"] { display: none !important; }
 .modelrow > span { flex: 1 1 10rem; }
 .modelrow b { color: var(--amber); font-weight: 600; }
 .modelrow small { flex-basis: 100%; color: #f87171; }
+
+/* Mejorar foto */
+.sidehead #btnMejorar { margin-left: auto; padding: .15rem .55rem; }
+.sidehead #btnMejorar[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+.mejorar #m_go { align-self: flex-start; }

@@ -26,7 +26,7 @@ class Modelo:
     sha256: str
     mb: int
     licencia: str
-    uso: str                 # "profundidad" o "fondo": de cada uso se mantiene un solo modelo cargado en la app
+    uso: str                 # "profundidad", "fondo", "ampliar", "caras" o "detector": de cada uso se mantiene un solo modelo cargado en la app
     extra: tuple = ()        # archivos que van con el modelo: (archivo, url, sha256); ONNX los busca junto a él
 
 
@@ -56,6 +56,15 @@ MODELOS = {
     "birefnet": Modelo("birefnet", "BiRefNet lite (quitar el fondo)", "birefnet-lite.onnx",
                        f"{HF}/BiRefNet_lite-ONNX/resolve/main/onnx/model.onnx",
                        "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333", 224, "MIT", "fondo"),
+    "esrgan": Modelo("esrgan", "Real-ESRGAN x4plus (ampliar y limpiar)", "real-esrgan-x4.onnx",
+                     "https://huggingface.co/facefusion/models-3.0.0/resolve/main/real_esrgan_x4.onnx",
+                     "afa7fa42eed0315a3d7b2a54e79e4e44a672d3c0889c2828c4f84c9ab91edb0b", 67, "BSD-3-Clause", "ampliar"),
+    "gfpgan": Modelo("gfpgan", "GFPGAN 1.4 (recuperar caras)", "gfpgan-1.4.onnx",
+                     "https://huggingface.co/facefusion/models-3.0.0/resolve/main/gfpgan_1.4.onnx",
+                     "accc4757b26bdb89b32b4d3500d4f79c9dff97c1dd7c7104bf9dcb95e3311385", 325, "Apache-2.0", "caras"),
+    "yunet": Modelo("yunet", "YuNet (encontrar caras)", "yunet-2023mar.onnx",
+                    "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx",
+                    "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4", 1, "MIT", "detector"),
 }
 
 
